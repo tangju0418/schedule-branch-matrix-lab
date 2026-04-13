@@ -1,0 +1,34 @@
+name: Schedule Branch Matrix Test
+
+on:
+  push:
+    branches: [ main, develop ]
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  branch-check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event_name == 'schedule' && '[{"branch_name":"main","checkout_ref":"main"},{"branch_name":"develop","checkout_ref":"develop"}]' || format('[{{"branch_name":"{0}","checkout_ref":"{1}"}}]', github.ref_name, github.ref)) }}
+
+    steps:
+    - name: Log trigger context
+      run: |
+        echo "[ScheduleMatrix][${{ github.run_id }}] trigger | event=${{ github.event_name }} | branch=${{ matrix.branch_name }} | checkout_ref=${{ matrix.checkout_ref }} | repository=${{ github.repository }}"
+
+    - name: Checkout target branch
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ matrix.checkout_ref }}
+
+    - name: Log branch details
+      run: |
+        echo "[ScheduleMatrix][${{ github.run_id }}] branch_detail | branch=${{ matrix.branch_name }} | commit=$(git rev-parse HEAD) | marker=$(sed -n '1p' branch_info.txt)"
+
+    - name: Summarize execution
+      run: |
+        echo "[ScheduleMatrix][${{ github.run_id }}] complete | event=${{ github.event_name }} | branch=${{ matrix.branch_name }} | result=success"
